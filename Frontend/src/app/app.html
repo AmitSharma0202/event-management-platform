@@ -1,0 +1,8 @@
+<div class="min-h-screen bg-slate-50 text-slate-900">
+  @if (authService.isAuthenticated()) {
+    <app-navbar />
+  }
+  <main>
+    <router-outlet />
+  </main>
+</div>

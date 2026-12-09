@@ -4,6 +4,7 @@ using System.Text;
 using EventPlatform.API.Data;
 using EventPlatform.API.DTOs.Auth;
 using EventPlatform.API.Models;
+using EventPlatform.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,25 +16,18 @@ namespace EventPlatform.API.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
-    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".gif", ".webp"
-    };
-
-    private const long MaxLogoSizeBytes = 5 * 1024 * 1024;
-
     private readonly AppDbContext _dbContext;
     private readonly IConfiguration _configuration;
-    private readonly IWebHostEnvironment _environment;
+    private readonly IFileUploadService _fileUploadService;
 
     public AuthController(
         AppDbContext dbContext,
         IConfiguration configuration,
-        IWebHostEnvironment environment)
+        IFileUploadService fileUploadService)
     {
         _dbContext = dbContext;
         _configuration = configuration;
-        _environment = environment;
+        _fileUploadService = fileUploadService;
     }
 
     [HttpPost("register")]
@@ -55,31 +49,14 @@ public class AuthController : ControllerBase
 
         if (request.Logo is { Length: > 0 })
         {
-            if (request.Logo.Length > MaxLogoSizeBytes)
+            var uploadResult = await _fileUploadService.SaveImageAsync(request.Logo, "Logo");
+            if (!uploadResult.Success)
             {
-                return BadRequest(new { message = "Logo file size must not exceed 5 MB." });
+                return BadRequest(new { message = uploadResult.ErrorMessage });
             }
 
-            var extension = Path.GetExtension(request.Logo.FileName);
-            if (string.IsNullOrWhiteSpace(extension) || !AllowedImageExtensions.Contains(extension))
-            {
-                return BadRequest(new { message = "Invalid logo image format. Allowed formats: .jpg, .jpeg, .png, .gif, .webp." });
-            }
-
-            var webRootPath = _environment.WebRootPath
-                ?? Path.Combine(_environment.ContentRootPath, "wwwroot");
-            var uploadsDir = Path.Combine(webRootPath, "uploads");
-            Directory.CreateDirectory(uploadsDir);
-
-            var uniqueFileName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
-            savedFilePath = Path.Combine(uploadsDir, uniqueFileName);
-
-            await using (var stream = new FileStream(savedFilePath, FileMode.Create))
-            {
-                await request.Logo.CopyToAsync(stream);
-            }
-
-            logoUrl = $"/uploads/{uniqueFileName}";
+            logoUrl = uploadResult.Url;
+            savedFilePath = uploadResult.FilePath;
         }
 
         var organization = new Organization
@@ -101,11 +78,7 @@ public class AuthController : ControllerBase
         }
         catch
         {
-            if (savedFilePath is not null && System.IO.File.Exists(savedFilePath))
-            {
-                System.IO.File.Delete(savedFilePath);
-            }
-
+            _fileUploadService.DeleteFileIfExists(savedFilePath);
             throw;
         }
 
