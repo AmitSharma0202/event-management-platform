@@ -1,0 +1,22 @@
+# Visual Studio temporary files
+.vs/
+**/.vs/
+
+# Build files
+**/bin/
+**/obj/
+
+# Angular
+**/node_modules/
+**/dist/
+**/.angular/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# User settings
+*.user
+*.suo
+*.vsidx
