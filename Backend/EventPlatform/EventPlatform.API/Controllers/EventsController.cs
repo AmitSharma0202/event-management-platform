@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using EventPlatform.API.Data;
 using EventPlatform.API.DTOs.Events;
@@ -11,6 +12,36 @@ namespace EventPlatform.API.Controllers;
 [Route("api/events")]
 public partial class EventsController : BaseOrgController
 {
+    private static readonly JsonSerializerOptions CamelCaseJsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private static readonly Dictionary<string, string> AllowedTemplates = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["modern"] = "modern",
+        ["classic"] = "classic"
+    };
+
+    private static readonly Dictionary<string, string> AllowedFontFamilies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Inter"] = "Inter",
+        ["Poppins"] = "Poppins",
+        ["Merriweather"] = "Merriweather",
+        ["Roboto"] = "Roboto"
+    };
+
+    private static readonly Dictionary<string, string> AllowedSectionTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["About"] = "About",
+        ["Schedule"] = "Schedule",
+        ["Speakers"] = "Speakers",
+        ["Sponsors"] = "Sponsors",
+        ["Venue"] = "Venue",
+        ["FAQs"] = "FAQs",
+        ["Contact"] = "Contact"
+    };
+
     private readonly AppDbContext _dbContext;
     private readonly IFileUploadService _fileUploadService;
 
@@ -186,15 +217,10 @@ public partial class EventsController : BaseOrgController
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<EventDto>> Update(int id, [FromForm] EventUpsertDto request)
     {
-        var ev = await _dbContext.Events.FirstOrDefaultAsync(e => e.Id == id);
-        if (ev is null)
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to modify this event.");
+        if (errorResult is not null || ev is null)
         {
-            return NotFound(new { message = "Event not found." });
-        }
-
-        if (ev.OrganizationId != CurrentOrganizationId)
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You do not have permission to modify this event." });
+            return errorResult ?? NotFound();
         }
 
         if (!TryNormalizeMode(request.Mode, out var normalizedMode))
@@ -263,6 +289,103 @@ public partial class EventsController : BaseOrgController
 
         var registrationCount = await _dbContext.Registrations.CountAsync(r => r.EventId == ev.Id);
         return Ok(MapToDto(ev, registrationCount));
+    }
+
+    [HttpPost("{id:int}/upload-image")]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult> UploadImage(int id, IFormFile? file)
+    {
+        var (_, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to upload images for this event.");
+        if (errorResult is not null)
+        {
+            return errorResult;
+        }
+
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "Please select an image file to upload." });
+        }
+
+        var uploadResult = await _fileUploadService.SaveImageAsync(file, "Image");
+        if (!uploadResult.Success)
+        {
+            return BadRequest(new { message = uploadResult.ErrorMessage });
+        }
+
+        return Ok(new { url = uploadResult.Url });
+    }
+
+    [HttpPut("{id:int}/landing-page")]
+    public async Task<ActionResult<EventDto>> SaveLandingPage(int id, [FromBody] LandingPageConfigDto config)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to modify this event's landing page.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        if (!AllowedTemplates.TryGetValue(config.Template?.Trim() ?? string.Empty, out var normalizedTemplate))
+        {
+            return BadRequest(new { message = "Template must be either 'modern' or 'classic'." });
+        }
+
+        if (!AllowedFontFamilies.TryGetValue(config.FontFamily?.Trim() ?? string.Empty, out var normalizedFont))
+        {
+            return BadRequest(new { message = "FontFamily must be 'Inter', 'Poppins', 'Merriweather', or 'Roboto'." });
+        }
+
+        var primaryColor = (config.PrimaryColor ?? string.Empty).Trim();
+        var backgroundColor = (config.BackgroundColor ?? string.Empty).Trim();
+        if (!HexColorRegex().IsMatch(primaryColor) ||
+            !HexColorRegex().IsMatch(backgroundColor))
+        {
+            return BadRequest(new { message = "PrimaryColor and BackgroundColor must be valid hex color strings (e.g. #4f46e5)." });
+        }
+
+        foreach (var section in config.Sections)
+        {
+            if (!AllowedSectionTypes.TryGetValue(section.Type?.Trim() ?? string.Empty, out var normalizedType))
+            {
+                return BadRequest(new { message = $"Unsupported section type '{section.Type}'." });
+            }
+
+            section.Type = normalizedType;
+            section.Id = string.IsNullOrWhiteSpace(section.Id) ? Guid.NewGuid().ToString("N")[..8] : section.Id.Trim();
+            section.Title = section.Title.Trim();
+        }
+
+        config.Template = normalizedTemplate;
+        config.FontFamily = normalizedFont;
+        config.PrimaryColor = primaryColor;
+        config.BackgroundColor = backgroundColor;
+        config.HeroTitle = config.HeroTitle.Trim();
+        config.HeroSubtitle = (config.HeroSubtitle ?? string.Empty).Trim();
+        config.Highlights = config.Highlights
+            .Where(h => !string.IsNullOrWhiteSpace(h))
+            .Select(h => h.Trim())
+            .ToList();
+
+        ev.LandingPageJson = JsonSerializer.Serialize(config, CamelCaseJsonOptions);
+        await _dbContext.SaveChangesAsync();
+
+        var registrationCount = await _dbContext.Registrations.CountAsync(r => r.EventId == ev.Id);
+        return Ok(MapToDto(ev, registrationCount));
+    }
+
+    private async Task<(Event? Event, ActionResult? ErrorResult)> FindOwnedEventAsync(int id, string forbiddenMessage)
+    {
+        var ev = await _dbContext.Events.FirstOrDefaultAsync(e => e.Id == id);
+        if (ev is null)
+        {
+            return (null, NotFound(new { message = "Event not found." }));
+        }
+
+        if (ev.OrganizationId != CurrentOrganizationId)
+        {
+            return (null, StatusCode(StatusCodes.Status403Forbidden, new { message = forbiddenMessage }));
+        }
+
+        return (ev, null);
     }
 
     private async Task<string> GenerateUniqueSlugAsync(string title)
@@ -337,4 +460,7 @@ public partial class EventsController : BaseOrgController
 
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonAlphanumericRegex();
+
+    [GeneratedRegex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
+    private static partial Regex HexColorRegex();
 }

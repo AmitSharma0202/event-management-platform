@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { EventItem } from '../models/event.models';
+import { EventItem, LandingPageConfig } from '../models/event.models';
 
 @Injectable({ providedIn: 'root' })
 export class EventService {
@@ -23,5 +23,15 @@ export class EventService {
 
   updateEvent(id: number, formData: FormData): Observable<EventItem> {
     return this.http.put<EventItem>(`${this.apiUrl}/${id}`, formData);
+  }
+
+  uploadEventImage(id: number, file: File): Observable<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${this.apiUrl}/${id}/upload-image`, formData);
+  }
+
+  saveLandingPage(id: number, config: LandingPageConfig): Observable<EventItem> {
+    return this.http.put<EventItem>(`${this.apiUrl}/${id}/landing-page`, config);
   }
 }

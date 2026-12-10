@@ -1,0 +1,7 @@
+.template-card {
+  @apply rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-indigo-300 hover:shadow-sm;
+}
+
+.template-card-active {
+  @apply border-indigo-600 ring-2 ring-indigo-500/20;
+}

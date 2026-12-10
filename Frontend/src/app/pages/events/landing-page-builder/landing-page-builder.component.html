@@ -1,0 +1,706 @@
+<div class="space-y-6">
+  <!-- Sticky Builder Toolbar -->
+  <div class="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900">Landing Page Builder</h2>
+      <p class="text-xs text-slate-500">
+        Customize your event layout, branding, hero content, and page sections without writing code.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        (click)="openPreview()"
+        class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+      >
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Live Preview</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="saveChanges()"
+        [disabled]="isSaving()"
+        class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        @if (isSaving()) {
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+          <span>Saving...</span>
+        } @else {
+          <span>Save Landing Page</span>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (successMessage()) {
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  <!-- 1. Layout Template & Theme Customization -->
+  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h3 class="mb-4 text-base font-semibold text-slate-900">1. Layout Template &amp; Brand Theme</h3>
+
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <button
+        type="button"
+        (click)="selectTemplate('modern')"
+        class="template-card"
+        [class.template-card-active]="config.template === 'modern'"
+      >
+        <div class="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 p-3 text-left">
+          <div class="h-2 w-12 rounded bg-indigo-400"></div>
+          <div class="mt-2 h-3 w-3/4 rounded bg-white"></div>
+          <div class="mt-1.5 h-2 w-1/2 rounded bg-slate-400"></div>
+          <div class="mt-3 flex gap-2">
+            <div class="h-4 w-16 rounded bg-white"></div>
+            <div class="h-4 w-20 rounded bg-slate-700"></div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="text-left">
+            <p class="text-sm font-semibold text-slate-900">Modern Hero</p>
+            <p class="text-xs text-slate-500">Full-bleed gradient hero with elevated cards</p>
+          </div>
+          @if (config.template === 'modern') {
+            <span class="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white">Selected</span>
+          }
+        </div>
+      </button>
+
+      <button
+        type="button"
+        (click)="selectTemplate('classic')"
+        class="template-card"
+        [class.template-card-active]="config.template === 'classic'"
+      >
+        <div class="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-3 text-left">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <div class="h-2.5 w-16 rounded bg-slate-700"></div>
+            <div class="h-3 w-12 rounded bg-indigo-600"></div>
+          </div>
+          <div class="mt-2 h-8 rounded bg-slate-200"></div>
+          <div class="mx-auto mt-2 h-2.5 w-2/3 rounded bg-slate-700"></div>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="text-left">
+            <p class="text-sm font-semibold text-slate-900">Classic Banner</p>
+            <p class="text-xs text-slate-500">Editorial header, framed banner &amp; structured blocks</p>
+          </div>
+          @if (config.template === 'classic') {
+            <span class="rounded-full bg-indigo-600 px-2.5 py-0.5 text-xs font-semibold text-white">Selected</span>
+          }
+        </div>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">Primary Color</label>
+        <div class="flex items-center gap-2">
+          <input
+            type="color"
+            [(ngModel)]="config.primaryColor"
+            class="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+          <input
+            type="text"
+            [(ngModel)]="config.primaryColor"
+            placeholder="#4f46e5"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">Background Color</label>
+        <div class="flex items-center gap-2">
+          <input
+            type="color"
+            [(ngModel)]="config.backgroundColor"
+            class="h-10 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-1"
+          />
+          <input
+            type="text"
+            [(ngModel)]="config.backgroundColor"
+            placeholder="#f8fafc"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">Font Family</label>
+        <select
+          [(ngModel)]="config.fontFamily"
+          class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+        >
+          @for (font of fontOptions; track font) {
+            <option [value]="font">{{ font }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Hero Content, Highlights & Banner -->
+  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <h3 class="mb-4 text-base font-semibold text-slate-900">2. Hero Headings, Highlights &amp; Banner</h3>
+
+    <div class="space-y-5">
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">
+          Hero Heading <span class="text-rose-500">*</span>
+        </label>
+        <input
+          type="text"
+          [(ngModel)]="config.heroTitle"
+          placeholder="TechFest 2026: Future of Engineering"
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+        />
+      </div>
+
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">Hero Subtitle / Tagline</label>
+        <textarea
+          rows="3"
+          [(ngModel)]="config.heroSubtitle"
+          placeholder="A full-day gathering of builders, founders, and designers..."
+          class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+        ></textarea>
+      </div>
+
+      <!-- Highlights -->
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">Key Highlights</label>
+        <div class="flex gap-2">
+          <input
+            type="text"
+            [(ngModel)]="newHighlightText"
+            (keyup.enter)="addHighlight()"
+            placeholder="e.g. 12+ Keynote Speakers, Free Lunch, Networking Lounge"
+            class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          />
+          <button
+            type="button"
+            (click)="addHighlight()"
+            class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+          >
+            + Add
+          </button>
+        </div>
+
+        @if (config.highlights.length > 0) {
+          <div class="mt-3 flex flex-wrap gap-2">
+            @for (highlight of config.highlights; track $index) {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800">
+                <span>{{ highlight }}</span>
+                <button
+                  type="button"
+                  (click)="removeHighlight($index)"
+                  class="rounded-full text-slate-400 hover:text-rose-600"
+                  title="Remove highlight"
+                >
+                  &times;
+                </button>
+              </span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Custom Hero Banner Image -->
+      <div>
+        <label class="mb-1.5 block text-sm font-medium text-slate-700">
+          Landing Page Banner Image
+        </label>
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
+          @if (resolveImageUrl(config.heroBannerUrl || event.bannerUrl); as bannerSrc) {
+            <img
+              [src]="bannerSrc"
+              alt="Landing page banner"
+              class="h-28 w-48 shrink-0 rounded-xl border border-slate-200 object-cover"
+            />
+          } @else {
+            <div class="flex h-28 w-48 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
+              No custom banner
+            </div>
+          }
+
+          <div class="flex-1 space-y-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100">
+                <span>{{ isUploadingHero() ? 'Uploading...' : 'Upload Custom Banner' }}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  class="hidden"
+                  [disabled]="isUploadingHero()"
+                  (change)="onHeroBannerSelected($event)"
+                />
+              </label>
+
+              @if (config.heroBannerUrl) {
+                <button
+                  type="button"
+                  (click)="clearHeroBanner()"
+                  class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Clear Custom Banner
+                </button>
+              }
+            </div>
+            <p class="text-xs text-slate-500">
+              Uploads via `/api/events/{{ event.id }}/upload-image`. Falls back to the event's default banner if empty.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Page Sections Manager -->
+  <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <div class="mb-5 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h3 class="text-base font-semibold text-slate-900">3. Page Sections &amp; Ordering</h3>
+        <p class="text-xs text-slate-500">
+          Add, customize, toggle visibility, or reorder sections using Move Up / Move Down.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <select
+          [(ngModel)]="selectedSectionTypeToAdd"
+          class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none"
+        >
+          @for (sec of availableSectionTypes; track sec.type) {
+            <option [value]="sec.type">{{ sec.label }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          (click)="addSection()"
+          class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+        >
+          + Add Section
+        </button>
+      </div>
+    </div>
+
+    <div class="space-y-4">
+      @for (section of config.sections; track section.id; let i = $index) {
+        <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
+          <!-- Section Header Controls -->
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
+            <div class="flex flex-1 items-center gap-3">
+              <span class="rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-bold text-indigo-800">
+                {{ section.type }}
+              </span>
+              <input
+                type="text"
+                [(ngModel)]="section.title"
+                placeholder="Section title"
+                class="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700">
+                <input type="checkbox" [(ngModel)]="section.visible" class="rounded text-indigo-600" />
+                <span>Visible</span>
+              </label>
+
+              <button
+                type="button"
+                (click)="moveSectionUp(i)"
+                [disabled]="i === 0"
+                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                &uarr; Move Up
+              </button>
+
+              <button
+                type="button"
+                (click)="moveSectionDown(i)"
+                [disabled]="i === config.sections.length - 1"
+                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                &darr; Move Down
+              </button>
+
+              <button
+                type="button"
+                (click)="removeSection(i)"
+                class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+
+          <!-- Type-Specific Editor -->
+          @switch (section.type) {
+            @case ('About') {
+              <div>
+                <label class="mb-1 block text-xs font-medium text-slate-600">About Content</label>
+                <textarea
+                  rows="4"
+                  [(ngModel)]="section.content"
+                  placeholder="Describe your event in detail..."
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                ></textarea>
+              </div>
+            }
+
+            @case ('Schedule') {
+              <div class="space-y-3">
+                @for (item of section.items; track $index; let itemIdx = $index) {
+                  <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-12">
+                    <div class="sm:col-span-3">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Time</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.time"
+                        placeholder="10:00 AM"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-4">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Topic / Session</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.topic"
+                        placeholder="Opening Keynote"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-4">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Details (optional)</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.description"
+                        placeholder="Main Auditorium"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="flex items-end sm:col-span-1">
+                      <button
+                        type="button"
+                        (click)="removeSectionItem(section, itemIdx)"
+                        class="w-full rounded-lg border border-rose-200 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </div>
+                }
+                <button
+                  type="button"
+                  (click)="addSectionItem(section)"
+                  class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  + Add Schedule Slot
+                </button>
+              </div>
+            }
+
+            @case ('Speakers') {
+              <div class="space-y-3">
+                @for (item of section.items; track $index; let itemIdx = $index) {
+                  <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-12">
+                    <div class="sm:col-span-3">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Name</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.name"
+                        placeholder="Dr. Jane Doe"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Role / Title</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.role"
+                        placeholder="Principal AI Architect"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-5">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Photo &amp; Bio</label>
+                      <div class="flex items-center gap-2">
+                        @if (resolveImageUrl(item.photoUrl); as photoSrc) {
+                          <img [src]="photoSrc" alt="Speaker" class="h-9 w-9 rounded-full object-cover" />
+                        }
+                        <label class="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                          <span>{{ uploadingItemKey() === section.id + '-' + itemIdx + '-photoUrl' ? 'Uploading...' : 'Upload Photo' }}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            class="hidden"
+                            (change)="onItemImageSelected($event, section, itemIdx, 'photoUrl')"
+                          />
+                        </label>
+                        <input
+                          type="text"
+                          [(ngModel)]="item.description"
+                          placeholder="Short bio"
+                          class="flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div class="flex items-end sm:col-span-1">
+                      <button
+                        type="button"
+                        (click)="removeSectionItem(section, itemIdx)"
+                        class="w-full rounded-lg border border-rose-200 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </div>
+                }
+                <button
+                  type="button"
+                  (click)="addSectionItem(section)"
+                  class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  + Add Speaker
+                </button>
+              </div>
+            }
+
+            @case ('Sponsors') {
+              <div class="space-y-3">
+                @for (item of section.items; track $index; let itemIdx = $index) {
+                  <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:grid-cols-12">
+                    <div class="sm:col-span-4">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Sponsor Name</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.name"
+                        placeholder="Acme Cloud"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-3">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Tier (optional)</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="item.tier"
+                        placeholder="Platinum Sponsor"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div class="sm:col-span-4">
+                      <label class="mb-1 block text-xs font-medium text-slate-500">Sponsor Logo</label>
+                      <div class="flex items-center gap-2">
+                        @if (resolveImageUrl(item.logoUrl); as logoSrc) {
+                          <img [src]="logoSrc" alt="Sponsor logo" class="h-9 w-14 rounded border border-slate-200 object-contain" />
+                        }
+                        <label class="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                          <span>{{ uploadingItemKey() === section.id + '-' + itemIdx + '-logoUrl' ? 'Uploading...' : 'Upload Logo' }}</span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            class="hidden"
+                            (change)="onItemImageSelected($event, section, itemIdx, 'logoUrl')"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <div class="flex items-end sm:col-span-1">
+                      <button
+                        type="button"
+                        (click)="removeSectionItem(section, itemIdx)"
+                        class="w-full rounded-lg border border-rose-200 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Del
+                      </button>
+                    </div>
+                  </div>
+                }
+                <button
+                  type="button"
+                  (click)="addSectionItem(section)"
+                  class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  + Add Sponsor
+                </button>
+              </div>
+            }
+
+            @case ('Venue') {
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600">Venue Address / Platform</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="section.address"
+                    placeholder="123 Innovation Drive, San Francisco"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600">Directions / Map Note</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="section.mapNote"
+                    placeholder="2 blocks from Metro Station; underground parking available."
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            }
+
+            @case ('FAQs') {
+              <div class="space-y-3">
+                @for (item of section.items; track $index; let itemIdx = $index) {
+                  <div class="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        [(ngModel)]="item.question"
+                        placeholder="Question"
+                        class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium"
+                      />
+                      <button
+                        type="button"
+                        (click)="removeSectionItem(section, itemIdx)"
+                        class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <textarea
+                      rows="2"
+                      [(ngModel)]="item.answer"
+                      placeholder="Answer"
+                      class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                    ></textarea>
+                  </div>
+                }
+                <button
+                  type="button"
+                  (click)="addSectionItem(section)"
+                  class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  + Add FAQ
+                </button>
+              </div>
+            }
+
+            @case ('Contact') {
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600">Contact Email</label>
+                  <input
+                    type="email"
+                    [(ngModel)]="section.email"
+                    placeholder="contact@organization.com"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1 block text-xs font-medium text-slate-600">Contact Phone</label>
+                  <input
+                    type="tel"
+                    [(ngModel)]="section.phone"
+                    placeholder="+1 (555) 123-4567"
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="mb-1 block text-xs font-medium text-slate-600">Note (optional)</label>
+                  <input
+                    type="text"
+                    [(ngModel)]="section.content"
+                    placeholder="Reach out to our team for accessibility or group ticket inquiries."
+                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            }
+          }
+        </div>
+      } @empty {
+        <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+          No sections added yet. Choose a section type above and click <strong>+ Add Section</strong>.
+        </div>
+      }
+    </div>
+  </section>
+</div>
+
+<!-- LIVE PREVIEW MODAL -->
+@if (isPreviewOpen()) {
+  <div class="fixed inset-0 z-50 flex flex-col bg-slate-950/75 backdrop-blur-xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3 text-white sm:px-6">
+      <div class="flex items-center gap-3">
+        <span class="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold">Live Preview</span>
+        <span class="text-sm font-medium text-slate-200">
+          {{ config.template === 'modern' ? 'Modern Hero' : 'Classic Banner' }} &bull; {{ config.fontFamily }}
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 text-xs">
+          <button
+            type="button"
+            (click)="previewDevice.set('desktop')"
+            [class]="previewDevice() === 'desktop' ? 'rounded-md bg-slate-700 px-3 py-1 font-semibold text-white' : 'px-3 py-1 text-slate-400 hover:text-white'"
+          >
+            Desktop
+          </button>
+          <button
+            type="button"
+            (click)="previewDevice.set('mobile')"
+            [class]="previewDevice() === 'mobile' ? 'rounded-md bg-slate-700 px-3 py-1 font-semibold text-white' : 'px-3 py-1 text-slate-400 hover:text-white'"
+          >
+            Mobile
+          </button>
+        </div>
+
+        <button
+          type="button"
+          (click)="saveChanges()"
+          [disabled]="isSaving()"
+          class="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+        >
+          {{ isSaving() ? 'Saving...' : 'Save Changes' }}
+        </button>
+
+        <button
+          type="button"
+          (click)="closePreview()"
+          class="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 sm:p-8">
+      <div
+        class="mx-auto overflow-hidden rounded-2xl border border-slate-700/60 shadow-2xl transition-all duration-200"
+        [class.max-w-6xl]="previewDevice() === 'desktop'"
+        [class.max-w-md]="previewDevice() === 'mobile'"
+      >
+        <app-landing-page-preview [event]="event" [config]="config" />
+      </div>
+    </div>
+  </div>
+}

@@ -1,0 +1,333 @@
+<div
+  class="lp-root min-h-full transition-colors duration-200"
+  [style.background-color]="config.backgroundColor"
+  [style.font-family]="fontStack"
+>
+  @if (config.template === 'modern') {
+    <!-- MODERN HERO TEMPLATE -->
+    <section class="relative overflow-hidden bg-slate-950 text-white">
+      @if (effectiveBannerUrl; as banner) {
+        <img
+          [src]="banner"
+          [alt]="config.heroTitle || event.title"
+          class="absolute inset-0 h-full w-full object-cover opacity-35"
+        />
+      }
+      <div
+        class="absolute inset-0"
+        [style.background]="
+          'linear-gradient(135deg, ' + config.primaryColor + 'dd 0%, rgba(15, 23, 42, 0.92) 100%)'
+        "
+      ></div>
+
+      <div class="relative mx-auto max-w-5xl px-6 py-16 sm:px-10 sm:py-20">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            @if (effectiveLogoUrl; as logo) {
+              <img
+                [src]="logo"
+                [alt]="event.organizerName"
+                class="h-11 w-11 rounded-xl border border-white/25 bg-white/10 object-cover"
+              />
+            }
+            <span class="rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide backdrop-blur-sm">
+              {{ event.organizerName }}
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+              {{ event.category }}
+            </span>
+            <span class="rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+              {{ event.mode }}
+            </span>
+          </div>
+        </div>
+
+        <h1 class="max-w-3xl text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+          {{ config.heroTitle || event.title }}
+        </h1>
+
+        @if (config.heroSubtitle) {
+          <p class="mt-4 max-w-2xl text-base leading-relaxed text-slate-100/90 sm:text-lg">
+            {{ config.heroSubtitle }}
+          </p>
+        }
+
+        @if (config.highlights.length > 0) {
+          <div class="mt-6 flex flex-wrap gap-2">
+            @for (highlight of config.highlights; track $index) {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                {{ highlight }}
+              </span>
+            }
+          </div>
+        }
+
+        <div class="mt-8 flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            class="rounded-xl bg-white px-6 py-3 text-sm font-bold shadow-lg transition hover:opacity-95"
+            [style.color]="config.primaryColor"
+          >
+            Register Now
+          </button>
+
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-white/15 bg-black/25 px-4 py-2.5 text-xs text-slate-100 backdrop-blur-sm">
+            <span>{{ event.date | date: 'mediumDate' }}</span>
+            <span>&bull;</span>
+            <span>{{ event.startTime }} - {{ event.endTime }}</span>
+            <span>&bull;</span>
+            <span>{{ event.venue }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  } @else {
+    <!-- CLASSIC BANNER TEMPLATE -->
+    <header class="border-b border-slate-200 bg-white">
+      <div class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4 sm:px-10">
+        <div class="flex items-center gap-3">
+          @if (effectiveLogoUrl; as logo) {
+            <img
+              [src]="logo"
+              [alt]="event.organizerName"
+              class="h-10 w-10 rounded-lg border border-slate-200 object-cover"
+            />
+          }
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Presented by</p>
+            <p class="text-sm font-bold text-slate-900">{{ event.organizerName }}</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="rounded-lg px-5 py-2 text-xs font-semibold text-white shadow-xs"
+          [style.background-color]="config.primaryColor"
+        >
+          Register Now
+        </button>
+      </div>
+    </header>
+
+    <section class="mx-auto max-w-5xl px-6 pt-8 sm:px-10">
+      @if (effectiveBannerUrl; as banner) {
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <img
+            [src]="banner"
+            [alt]="config.heroTitle || event.title"
+            class="h-64 w-full object-cover sm:h-80"
+          />
+        </div>
+      }
+
+      <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs">
+        <div class="mb-3 flex flex-wrap justify-center gap-2">
+          <span
+            class="rounded-full px-3 py-1 text-xs font-semibold text-white"
+            [style.background-color]="config.primaryColor"
+          >
+            {{ event.category }}
+          </span>
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+            {{ event.mode }}
+          </span>
+        </div>
+
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          {{ config.heroTitle || event.title }}
+        </h1>
+
+        @if (config.heroSubtitle) {
+          <p class="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+            {{ config.heroSubtitle }}
+          </p>
+        }
+
+        @if (config.highlights.length > 0) {
+          <div class="mt-5 flex flex-wrap justify-center gap-2">
+            @for (highlight of config.highlights; track $index) {
+              <span
+                class="rounded-md border px-3 py-1 text-xs font-medium"
+                [style.border-color]="config.primaryColor + '55'"
+                [style.color]="config.primaryColor"
+                [style.background-color]="config.primaryColor + '10'"
+              >
+                {{ highlight }}
+              </span>
+            }
+          </div>
+        }
+
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-6 border-t border-slate-100 pt-5 text-sm text-slate-600">
+          <span><strong class="text-slate-900">Date:</strong> {{ event.date | date: 'fullDate' }}</span>
+          <span><strong class="text-slate-900">Time:</strong> {{ event.startTime }} - {{ event.endTime }}</span>
+          <span><strong class="text-slate-900">Location:</strong> {{ event.venue }}</span>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- RENDERED DYNAMIC SECTIONS -->
+  <div class="mx-auto max-w-5xl space-y-6 px-6 py-10 sm:px-10">
+    @for (section of config.sections; track section.id) {
+      @if (section.visible) {
+        <section
+          class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8"
+          [class.border-t-4]="config.template === 'classic'"
+          [style.border-top-color]="config.template === 'classic' ? config.primaryColor : null"
+        >
+          <div class="mb-5 flex items-center gap-3">
+            <span
+              class="h-6 w-1.5 rounded-full"
+              [style.background-color]="config.primaryColor"
+            ></span>
+            <h2 class="text-xl font-bold text-slate-900">{{ section.title }}</h2>
+          </div>
+
+          @switch (section.type) {
+            @case ('About') {
+              <p class="whitespace-pre-line text-sm leading-relaxed text-slate-600 sm:text-base">
+                {{ section.content }}
+              </p>
+            }
+
+            @case ('Schedule') {
+              <div class="space-y-4">
+                @for (item of section.items; track $index) {
+                  <div class="flex flex-col gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-start sm:gap-6">
+                    <span
+                      class="inline-flex shrink-0 rounded-lg px-3 py-1 text-xs font-bold text-white"
+                      [style.background-color]="config.primaryColor"
+                    >
+                      {{ item.time || 'TBD' }}
+                    </span>
+                    <div>
+                      <h3 class="text-sm font-semibold text-slate-900 sm:text-base">
+                        {{ item.topic || 'Session' }}
+                      </h3>
+                      @if (item.description) {
+                        <p class="mt-1 text-xs text-slate-600 sm:text-sm">{{ item.description }}</p>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            @case ('Speakers') {
+              <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                @for (item of section.items; track $index) {
+                  <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-5 text-center">
+                    @if (resolveUrl(item.photoUrl); as photo) {
+                      <img
+                        [src]="photo"
+                        [alt]="item.name || 'Speaker'"
+                        class="mx-auto mb-3 h-20 w-20 rounded-full border-2 object-cover"
+                        [style.border-color]="config.primaryColor"
+                      />
+                    } @else {
+                      <div
+                        class="mx-auto mb-3 flex h-20 w-20 items-center justify-center rounded-full text-lg font-bold text-white"
+                        [style.background-color]="config.primaryColor"
+                      >
+                        {{ getInitials(item.name) }}
+                      </div>
+                    }
+                    <h3 class="text-base font-semibold text-slate-900">{{ item.name || 'Speaker Name' }}</h3>
+                    <p class="mt-0.5 text-xs font-medium" [style.color]="config.primaryColor">
+                      {{ item.role || 'Guest Speaker' }}
+                    </p>
+                    @if (item.description) {
+                      <p class="mt-2 text-xs leading-relaxed text-slate-600">{{ item.description }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            @case ('Sponsors') {
+              <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                @for (item of section.items; track $index) {
+                  <div class="flex flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 text-center">
+                    @if (resolveUrl(item.logoUrl); as sponsorLogo) {
+                      <img
+                        [src]="sponsorLogo"
+                        [alt]="item.name || 'Sponsor'"
+                        class="mb-2.5 h-14 max-w-full object-contain"
+                      />
+                    } @else {
+                      <div
+                        class="mb-2.5 flex h-12 w-12 items-center justify-center rounded-lg text-sm font-bold text-white"
+                        [style.background-color]="config.primaryColor"
+                      >
+                        {{ getInitials(item.name) }}
+                      </div>
+                    }
+                    <p class="text-sm font-semibold text-slate-900">{{ item.name || 'Sponsor' }}</p>
+                    @if (item.tier) {
+                      <span class="mt-1 rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                        {{ item.tier }}
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            @case ('Venue') {
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+                <p class="text-sm font-semibold text-slate-900">
+                  {{ section.address || event.venue }}
+                </p>
+                @if (section.mapNote) {
+                  <p class="mt-2 text-sm text-slate-600">{{ section.mapNote }}</p>
+                }
+              </div>
+            }
+
+            @case ('FAQs') {
+              <div class="space-y-3">
+                @for (item of section.items; track $index) {
+                  <div class="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                    <h3 class="text-sm font-semibold text-slate-900">
+                      {{ item.question || 'Question' }}
+                    </h3>
+                    <p class="mt-1.5 text-sm leading-relaxed text-slate-600">
+                      {{ item.answer || 'Answer details.' }}
+                    </p>
+                  </div>
+                }
+              </div>
+            }
+
+            @case ('Contact') {
+              <div class="space-y-3">
+                @if (section.content) {
+                  <p class="text-sm text-slate-600">{{ section.content }}</p>
+                }
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Email</p>
+                    <p class="mt-1 text-sm font-medium text-slate-900">
+                      {{ section.email || event.contactEmail }}
+                    </p>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Phone</p>
+                    <p class="mt-1 text-sm font-medium text-slate-900">
+                      {{ section.phone || event.contactPhone }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            }
+          }
+        </section>
+      }
+    }
+  </div>
+</div>

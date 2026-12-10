@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventItem } from '../../core/models/event.models';
@@ -12,31 +12,33 @@ import { extractApiErrorMessage } from '../../core/utils/http-error.util';
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink],
   template: `
-    <div class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <a
-            routerLink="/dashboard"
-            class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-indigo-600"
-          >
-            &larr; Back to Dashboard
-          </a>
-          <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            {{ isEditMode() ? 'Edit Event Details' : 'Create New Event' }}
-          </h1>
-          @if (loadedEvent(); as ev) {
-            <p class="mt-1 text-xs text-slate-500">
-              Slug: <span class="font-mono font-medium text-slate-700">{{ ev.slug }}</span>
-              &bull; Status:
-              <span class="font-semibold text-indigo-700">{{ ev.status }}</span>
-            </p>
-          } @else {
-            <p class="mt-1 text-sm text-slate-600">
-              Fill in the event details below. A unique public slug will be generated automatically.
-            </p>
-          }
+    <div [class]="embeddedEvent ? '' : 'mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8'">
+      @if (!embeddedEvent) {
+        <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <a
+              routerLink="/dashboard"
+              class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-indigo-600"
+            >
+              &larr; Back to Dashboard
+            </a>
+            <h1 class="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+              {{ isEditMode() ? 'Edit Event Details' : 'Create New Event' }}
+            </h1>
+            @if (loadedEvent(); as ev) {
+              <p class="mt-1 text-xs text-slate-500">
+                Slug: <span class="font-mono font-medium text-slate-700">{{ ev.slug }}</span>
+                &bull; Status:
+                <span class="font-semibold text-indigo-700">{{ ev.status }}</span>
+              </p>
+            } @else {
+              <p class="mt-1 text-sm text-slate-600">
+                Fill in the event details below. A unique public slug will be generated automatically.
+              </p>
+            }
+          </div>
         </div>
-      </div>
+      }
 
       @if (successMessage()) {
         <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -351,12 +353,15 @@ import { extractApiErrorMessage } from '../../core/utils/http-error.util';
     </div>
   `,
 })
-export class EventFormComponent implements OnInit {
+export class EventFormComponent implements OnInit, OnChanges {
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly eventService = inject(EventService);
   private readonly authService = inject(AuthService);
+
+  @Input() embeddedEvent: EventItem | null = null;
+  @Output() eventUpdated = new EventEmitter<EventItem>();
 
   readonly isEditMode = signal(false);
   readonly isLoadingEvent = signal(false);
@@ -387,7 +392,22 @@ export class EventFormComponent implements OnInit {
     maxCapacity: [100, [Validators.required, Validators.min(1)]],
   });
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['embeddedEvent'] && this.embeddedEvent) {
+      this.isEditMode.set(true);
+      this.eventId = this.embeddedEvent.id;
+      this.applyEventToForm(this.embeddedEvent);
+    }
+  }
+
   ngOnInit(): void {
+    if (this.embeddedEvent) {
+      this.isEditMode.set(true);
+      this.eventId = this.embeddedEvent.id;
+      this.applyEventToForm(this.embeddedEvent);
+      return;
+    }
+
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
       const parsedId = Number(idParam);
@@ -484,6 +504,7 @@ export class EventFormComponent implements OnInit {
           this.bannerFile = null;
           this.logoFile = null;
           this.successMessage.set('Event details updated successfully.');
+          this.eventUpdated.emit(updated);
         },
         error: (err: HttpErrorResponse) => {
           this.isSubmitting.set(false);
@@ -511,28 +532,32 @@ export class EventFormComponent implements OnInit {
     this.eventService.getEventById(id).subscribe({
       next: (ev) => {
         this.isLoadingEvent.set(false);
-        this.loadedEvent.set(ev);
-        this.form.patchValue({
-          title: ev.title,
-          description: ev.description,
-          category: ev.category,
-          date: ev.date ? ev.date.substring(0, 10) : '',
-          startTime: ev.startTime,
-          endTime: ev.endTime,
-          mode: ev.mode,
-          venue: ev.venue,
-          organizerName: ev.organizerName,
-          contactEmail: ev.contactEmail,
-          contactPhone: ev.contactPhone,
-          maxCapacity: ev.maxCapacity,
-        });
-        this.bannerPreviewUrl.set(this.authService.resolveMediaUrl(ev.bannerUrl));
-        this.logoPreviewUrl.set(this.authService.resolveMediaUrl(ev.logoUrl));
+        this.applyEventToForm(ev);
       },
       error: (err: HttpErrorResponse) => {
         this.isLoadingEvent.set(false);
         this.errorMessage.set(extractApiErrorMessage(err, 'Unable to load event details.'));
       },
     });
+  }
+
+  private applyEventToForm(ev: EventItem): void {
+    this.loadedEvent.set(ev);
+    this.form.patchValue({
+      title: ev.title,
+      description: ev.description,
+      category: ev.category,
+      date: ev.date ? ev.date.substring(0, 10) : '',
+      startTime: ev.startTime,
+      endTime: ev.endTime,
+      mode: ev.mode,
+      venue: ev.venue,
+      organizerName: ev.organizerName,
+      contactEmail: ev.contactEmail,
+      contactPhone: ev.contactPhone,
+      maxCapacity: ev.maxCapacity,
+    });
+    this.bannerPreviewUrl.set(this.authService.resolveMediaUrl(ev.bannerUrl));
+    this.logoPreviewUrl.set(this.authService.resolveMediaUrl(ev.logoUrl));
   }
 }

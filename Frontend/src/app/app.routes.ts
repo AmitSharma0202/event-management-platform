@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/guards/auth.guard';
 import { DashboardComponent } from './pages/dashboard/dashboard.component';
 import { EventFormComponent } from './pages/events/event-form.component';
+import { EventWorkspaceComponent } from './pages/events/event-workspace/event-workspace.component';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 
@@ -33,7 +34,7 @@ export const routes: Routes = [
   },
   {
     path: 'events/:id/edit',
-    component: EventFormComponent,
+    component: EventWorkspaceComponent,
     canActivate: [authGuard],
   },
   {
