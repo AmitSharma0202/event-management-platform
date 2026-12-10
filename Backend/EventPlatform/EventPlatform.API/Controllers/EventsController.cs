@@ -42,6 +42,26 @@ public partial class EventsController : BaseOrgController
         ["Contact"] = "Contact"
     };
 
+    private static readonly Dictionary<string, string> AllowedFieldTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["text"] = "text",
+        ["textarea"] = "textarea",
+        ["email"] = "email",
+        ["phone"] = "phone",
+        ["number"] = "number",
+        ["dropdown"] = "dropdown",
+        ["radio"] = "radio",
+        ["checkbox"] = "checkbox",
+        ["date"] = "date"
+    };
+
+    private static readonly HashSet<string> OptionFieldTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dropdown",
+        "radio",
+        "checkbox"
+    };
+
     private readonly AppDbContext _dbContext;
     private readonly IFileUploadService _fileUploadService;
 
@@ -291,6 +311,234 @@ public partial class EventsController : BaseOrgController
         return Ok(MapToDto(ev, registrationCount));
     }
 
+    [HttpPut("{id:int}/form-fields")]
+    public async Task<ActionResult<EventDto>> SaveFormFields(int id, [FromBody] List<FormFieldDto> fields)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to modify this event's registration form.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        if (fields is null || fields.Count == 0)
+        {
+            return BadRequest(new { message = "At least one registration form field is required." });
+        }
+
+        var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in fields)
+        {
+            if (string.IsNullOrWhiteSpace(field.Label))
+            {
+                return BadRequest(new { message = "Every form field must have a label." });
+            }
+
+            if (!AllowedFieldTypes.TryGetValue(field.Type?.Trim() ?? string.Empty, out var normalizedType))
+            {
+                return BadRequest(new { message = $"Unsupported field type '{field.Type}'." });
+            }
+
+            field.Type = normalizedType;
+            field.Label = field.Label.Trim();
+            field.Placeholder = string.IsNullOrWhiteSpace(field.Placeholder) ? null : field.Placeholder.Trim();
+
+            var candidateId = string.IsNullOrWhiteSpace(field.Id)
+                ? $"field_{Guid.NewGuid():N}"[..14]
+                : field.Id.Trim();
+            while (!usedIds.Add(candidateId))
+            {
+                candidateId = $"{candidateId}_{Guid.NewGuid().ToString("N")[..4]}";
+            }
+            field.Id = candidateId;
+
+            if (field.MinLength is < 0)
+            {
+                return BadRequest(new { message = $"Field '{field.Label}': MinLength cannot be negative." });
+            }
+
+            if (field.MinLength.HasValue && field.MaxLength.HasValue && field.MaxLength < field.MinLength)
+            {
+                return BadRequest(new { message = $"Field '{field.Label}': MaxLength must be greater than or equal to MinLength." });
+            }
+
+            if (field.Min.HasValue && field.Max.HasValue && field.Max < field.Min)
+            {
+                return BadRequest(new { message = $"Field '{field.Label}': Max must be greater than or equal to Min." });
+            }
+
+            field.Options = (field.Options ?? new List<string>())
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .Select(o => o.Trim())
+                .ToList();
+
+            if (OptionFieldTypes.Contains(field.Type) && field.Options.Count == 0)
+            {
+                return BadRequest(new { message = $"Field '{field.Label}' ({field.Type}) must include at least one option." });
+            }
+        }
+
+        ev.FormFieldsJson = JsonSerializer.Serialize(fields, CamelCaseJsonOptions);
+        await _dbContext.SaveChangesAsync();
+
+        var registrationCount = await _dbContext.Registrations.CountAsync(r => r.EventId == ev.Id);
+        return Ok(MapToDto(ev, registrationCount));
+    }
+
+    [HttpGet("{id:int}/tickets")]
+    public async Task<ActionResult<List<TicketCategoryDto>>> GetTickets(int id)
+    {
+        var (_, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to view tickets for this event.");
+        if (errorResult is not null)
+        {
+            return errorResult;
+        }
+
+        var tickets = await _dbContext.TicketCategories
+            .AsNoTracking()
+            .Where(tc => tc.EventId == id)
+            .OrderBy(tc => tc.RegStartDate)
+            .ThenBy(tc => tc.Id)
+            .Select(tc => new TicketCategoryDto
+            {
+                Id = tc.Id,
+                EventId = tc.EventId,
+                Name = tc.Name,
+                TotalQuantity = tc.TotalQuantity,
+                RegisteredCount = tc.RegisteredCount,
+                RemainingSeats = Math.Max(0, tc.TotalQuantity - tc.RegisteredCount),
+                RegStartDate = tc.RegStartDate,
+                RegEndDate = tc.RegEndDate
+            })
+            .ToListAsync();
+
+        return Ok(tickets);
+    }
+
+    [HttpPost("{id:int}/tickets")]
+    public async Task<ActionResult<TicketCategoryDto>> CreateTicket(int id, [FromBody] TicketCategoryUpsertDto request)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to add tickets for this event.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        if (request.RegEndDate < request.RegStartDate)
+        {
+            return BadRequest(new { message = "Registration end date must be on or after the start date." });
+        }
+
+        var existingAllocated = await _dbContext.TicketCategories
+            .Where(tc => tc.EventId == id)
+            .SumAsync(tc => tc.TotalQuantity);
+
+        if (ev.MaxCapacity > 0 && existingAllocated + request.TotalQuantity > ev.MaxCapacity)
+        {
+            var available = Math.Max(0, ev.MaxCapacity - existingAllocated);
+            return BadRequest(new
+            {
+                message = $"Total ticket quantity exceeds event max capacity ({ev.MaxCapacity}). Only {available} unallocated seats remain."
+            });
+        }
+
+        var ticket = new TicketCategory
+        {
+            EventId = id,
+            Name = request.Name.Trim(),
+            TotalQuantity = request.TotalQuantity,
+            RegisteredCount = 0,
+            RegStartDate = request.RegStartDate,
+            RegEndDate = request.RegEndDate
+        };
+
+        _dbContext.TicketCategories.Add(ticket);
+        await _dbContext.SaveChangesAsync();
+
+        return CreatedAtAction(nameof(GetTickets), new { id = ev.Id }, MapToTicketDto(ticket));
+    }
+
+    [HttpPut("{id:int}/tickets/{ticketId:int}")]
+    public async Task<ActionResult<TicketCategoryDto>> UpdateTicket(int id, int ticketId, [FromBody] TicketCategoryUpsertDto request)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to update tickets for this event.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        var ticket = await _dbContext.TicketCategories
+            .FirstOrDefaultAsync(tc => tc.Id == ticketId && tc.EventId == id);
+        if (ticket is null)
+        {
+            return NotFound(new { message = "Ticket category not found." });
+        }
+
+        if (request.RegEndDate < request.RegStartDate)
+        {
+            return BadRequest(new { message = "Registration end date must be on or after the start date." });
+        }
+
+        if (request.TotalQuantity < ticket.RegisteredCount)
+        {
+            return BadRequest(new
+            {
+                message = $"Total quantity cannot be less than current registered count ({ticket.RegisteredCount})."
+            });
+        }
+
+        var otherAllocated = await _dbContext.TicketCategories
+            .Where(tc => tc.EventId == id && tc.Id != ticketId)
+            .SumAsync(tc => tc.TotalQuantity);
+
+        if (ev.MaxCapacity > 0 && otherAllocated + request.TotalQuantity > ev.MaxCapacity)
+        {
+            var maxAllowedForTier = Math.Max(0, ev.MaxCapacity - otherAllocated);
+            return BadRequest(new
+            {
+                message = $"Total ticket quantity exceeds event max capacity ({ev.MaxCapacity}). Maximum allowed for this category is {maxAllowedForTier}."
+            });
+        }
+
+        ticket.Name = request.Name.Trim();
+        ticket.TotalQuantity = request.TotalQuantity;
+        ticket.RegStartDate = request.RegStartDate;
+        ticket.RegEndDate = request.RegEndDate;
+
+        await _dbContext.SaveChangesAsync();
+
+        return Ok(MapToTicketDto(ticket));
+    }
+
+    [HttpDelete("{id:int}/tickets/{ticketId:int}")]
+    public async Task<ActionResult> DeleteTicket(int id, int ticketId)
+    {
+        var (_, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to delete tickets for this event.");
+        if (errorResult is not null)
+        {
+            return errorResult;
+        }
+
+        var ticket = await _dbContext.TicketCategories
+            .FirstOrDefaultAsync(tc => tc.Id == ticketId && tc.EventId == id);
+        if (ticket is null)
+        {
+            return NotFound(new { message = "Ticket category not found." });
+        }
+
+        if (ticket.RegisteredCount > 0)
+        {
+            return BadRequest(new
+            {
+                message = $"Cannot delete '{ticket.Name}' because {ticket.RegisteredCount} attendee(s) have already registered under this category."
+            });
+        }
+
+        _dbContext.TicketCategories.Remove(ticket);
+        await _dbContext.SaveChangesAsync();
+
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/upload-image")]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult> UploadImage(int id, IFormFile? file)
@@ -427,6 +675,21 @@ public partial class EventsController : BaseOrgController
 
         normalizedMode = string.Empty;
         return false;
+    }
+
+    private static TicketCategoryDto MapToTicketDto(TicketCategory tc)
+    {
+        return new TicketCategoryDto
+        {
+            Id = tc.Id,
+            EventId = tc.EventId,
+            Name = tc.Name,
+            TotalQuantity = tc.TotalQuantity,
+            RegisteredCount = tc.RegisteredCount,
+            RemainingSeats = Math.Max(0, tc.TotalQuantity - tc.RegisteredCount),
+            RegStartDate = tc.RegStartDate,
+            RegEndDate = tc.RegEndDate
+        };
     }
 
     private static EventDto MapToDto(Event ev, int registrationCount)

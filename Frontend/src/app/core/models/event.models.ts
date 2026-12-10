@@ -95,6 +95,48 @@ export interface DashboardData {
   recentRegistrations: RecentRegistration[];
 }
 
+export type FormFieldType =
+  | 'text'
+  | 'textarea'
+  | 'email'
+  | 'phone'
+  | 'number'
+  | 'dropdown'
+  | 'radio'
+  | 'checkbox'
+  | 'date';
+
+export interface FormFieldConfig {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  required: boolean;
+  placeholder?: string | null;
+  options: string[];
+  minLength?: number | null;
+  maxLength?: number | null;
+  min?: number | null;
+  max?: number | null;
+}
+
+export interface TicketCategory {
+  id: number;
+  eventId: number;
+  name: string;
+  totalQuantity: number;
+  registeredCount: number;
+  remainingSeats: number;
+  regStartDate: string;
+  regEndDate: string;
+}
+
+export interface TicketCategoryUpsert {
+  name: string;
+  totalQuantity: number;
+  regStartDate: string;
+  regEndDate: string;
+}
+
 export function createSectionByType(
   type: LandingPageSectionType,
   ev?: Pick<EventItem, 'description' | 'venue' | 'contactEmail' | 'contactPhone'>

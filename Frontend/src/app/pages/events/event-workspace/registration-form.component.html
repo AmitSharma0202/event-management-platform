@@ -1,0 +1,131 @@
+<div class="registration-builder">
+  @if (successMessage()) {
+    <div class="message message-success">{{ successMessage() }}</div>
+  }
+  @if (errorMessage()) {
+    <div class="message message-error">{{ errorMessage() }}</div>
+  }
+
+  <div class="builder-grid">
+    <section class="fields-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">Form Builder</span>
+          <h2>Registration Fields</h2>
+        </div>
+        <button type="button" class="save-button" [disabled]="isSaving()" (click)="save()">
+          {{ isSaving() ? 'Saving...' : 'Save Form' }}
+        </button>
+      </div>
+
+      <div class="preset-section">
+        <p>Quick add</p>
+        <div class="preset-list">
+          @for (preset of presets; track preset.label) {
+            <button type="button" class="preset-button" (click)="addPreset(preset)">+ {{ preset.label }}</button>
+          }
+          <button type="button" class="preset-button custom" (click)="addCustomField()">+ Add Custom Field</button>
+        </div>
+      </div>
+
+      <form [formGroup]="form" class="fields-list">
+        <div formArrayName="fields">
+          @for (field of fields.controls; track field; let i = $index) {
+            <div class="field-card" [formGroupName]="i">
+              <div class="field-card-header">
+                <span class="field-number">{{ i + 1 }}</span>
+                <div class="field-actions">
+                  <button type="button" [disabled]="i === 0" (click)="moveUp(i)">Move Up</button>
+                  <button type="button" [disabled]="i === fields.length - 1" (click)="moveDown(i)">Move Down</button>
+                  <button type="button" class="delete-button" (click)="removeField(i)">Delete</button>
+                </div>
+              </div>
+
+              <div class="field-grid">
+                <label>
+                  <span>Field label</span>
+                  <input formControlName="label" placeholder="Field name" />
+                </label>
+                <label>
+                  <span>Field type</span>
+                  <select formControlName="type">
+                    @for (type of fieldTypes; track type) {
+                      <option [value]="type">{{ type | titlecase }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="placeholder-field">
+                  <span>Placeholder</span>
+                  <input formControlName="placeholder" placeholder="Enter placeholder text" />
+                </label>
+                <label class="required-toggle">
+                  <input type="checkbox" formControlName="required" />
+                  <span>Required</span>
+                </label>
+              </div>
+
+              @if (hasChoiceOptions(i)) {
+                <div class="options-editor" [formArrayName]="'options'">
+                  <div class="options-heading">
+                    <span>Options</span>
+                    <button type="button" (click)="addOption(i)">+ Add Option</button>
+                  </div>
+                  @for (option of optionArray(i).controls; track option; let o = $index) {
+                    <div class="option-row">
+                      <input [formControlName]="o" placeholder="Option {{ o + 1 }}" />
+                      <button type="button" (click)="removeOption(i, o)" aria-label="Remove option">&times;</button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </form>
+    </section>
+
+    <aside class="preview-panel">
+      <div class="preview-heading">
+        <span class="live-dot"></span>
+        <h2>Live Preview</h2>
+      </div>
+      <div class="preview-form">
+        @for (field of fields.controls; track field; let i = $index) {
+          @if (field.get('label')?.value) {
+            <div class="preview-field">
+              <label>
+                {{ field.get('label')?.value }}
+                @if (field.get('required')?.value) { <span class="required-mark">*</span> }
+              </label>
+
+              @switch (field.get('type')?.value) {
+                @case ('textarea') { <textarea [placeholder]="field.get('placeholder')?.value || ''"></textarea> }
+                @case ('dropdown') {
+                  <select>
+                    <option value="">{{ field.get('placeholder')?.value || 'Select an option' }}</option>
+                    @for (option of optionArray(i).controls; track option) { <option>{{ option.value }}</option> }
+                  </select>
+                }
+                @case ('radio') {
+                  <div class="choice-list">
+                    @for (option of optionArray(i).controls; track option) {
+                      <label><input type="radio" [name]="'preview-radio-' + i" /> {{ option.value }}</label>
+                    }
+                  </div>
+                }
+                @case ('checkbox') {
+                  <div class="choice-list">
+                    @for (option of optionArray(i).controls; track option) {
+                      <label><input type="checkbox" /> {{ option.value }}</label>
+                    }
+                  </div>
+                }
+                @default { <input [type]="field.get('type')?.value === 'phone' ? 'tel' : field.get('type')?.value" [placeholder]="field.get('placeholder')?.value || ''" /> }
+              }
+            </div>
+          }
+        }
+      </div>
+    </aside>
+  </div>
+</div>

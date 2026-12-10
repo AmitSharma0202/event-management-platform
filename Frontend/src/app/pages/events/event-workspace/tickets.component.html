@@ -1,0 +1,95 @@
+<div class="tickets-page">
+  @if (successMessage()) { <div class="message message-success">{{ successMessage() }}</div> }
+  @if (errorMessage()) { <div class="message message-error">{{ errorMessage() }}</div> }
+
+  <section class="capacity-card">
+    <div>
+      <span class="eyebrow">Event Capacity</span>
+      <h2>{{ allocatedSeats }} / {{ event.maxCapacity }} seats allocated</h2>
+    </div>
+    <div class="capacity-progress">
+      <div [style.width.%]="event.maxCapacity ? (allocatedSeats / event.maxCapacity * 100) : 0"></div>
+    </div>
+    <div class="capacity-meta">
+      <span>{{ remainingCapacity }} seats unallocated</span>
+      <strong>{{ allocatedSeats }} ticket seats</strong>
+    </div>
+  </section>
+
+  <section class="ticket-card">
+    <div class="ticket-heading">
+      <div>
+        <span class="eyebrow">Ticketing</span>
+        <h2>Ticket Categories</h2>
+      </div>
+      <button type="button" class="add-button" (click)="openCreate()">+ Add Ticket</button>
+    </div>
+
+    @if (showForm()) {
+      <form [formGroup]="form" (ngSubmit)="save()" class="ticket-form">
+        <div class="form-grid">
+          <label>
+            <span>Name</span>
+            <input formControlName="name" placeholder="e.g. General" />
+          </label>
+          <label>
+            <span>Total Quantity</span>
+            <input type="number" min="1" formControlName="totalQuantity" />
+          </label>
+          <label>
+            <span>Registration Start</span>
+            <input type="datetime-local" formControlName="regStartDate" />
+          </label>
+          <label>
+            <span>Registration End</span>
+            <input type="datetime-local" formControlName="regEndDate" />
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="cancel-button" (click)="cancel()">Cancel</button>
+          <button type="submit" class="save-button" [disabled]="isSaving()">
+            {{ isSaving() ? 'Saving...' : (editingId() ? 'Update Ticket' : 'Create Ticket') }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @if (isLoading()) {
+      <div class="loading">Loading ticket categories...</div>
+    } @else if (tickets().length === 0) {
+      <div class="empty-state">
+        <strong>No ticket categories yet</strong>
+        <p>Create a free ticket category to start allocating event capacity.</p>
+      </div>
+    } @else {
+      <div class="ticket-list">
+        @for (ticket of tickets(); track ticket.id) {
+          <article class="ticket-row">
+            <div class="ticket-main">
+              <div class="ticket-name">{{ ticket.name }} <span>Free</span></div>
+              <div class="ticket-dates">
+                {{ ticket.regStartDate | date:'medium' }} – {{ ticket.regEndDate | date:'medium' }}
+              </div>
+            </div>
+            <div class="ticket-stat">
+              <span>Registered</span>
+              <strong>{{ ticket.registeredCount }}</strong>
+            </div>
+            <div class="ticket-stat">
+              <span>Remaining</span>
+              <strong>{{ ticket.remainingSeats }}</strong>
+            </div>
+            <div class="ticket-stat">
+              <span>Total</span>
+              <strong>{{ ticket.totalQuantity }}</strong>
+            </div>
+            <div class="ticket-actions">
+              <button type="button" (click)="edit(ticket)">Edit</button>
+              <button type="button" class="delete" (click)="delete(ticket)">Delete</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</div>

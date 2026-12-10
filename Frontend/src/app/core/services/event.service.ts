@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { EventItem, LandingPageConfig } from '../models/event.models';
+import { EventItem, LandingPageConfig, FormFieldConfig, TicketCategory, TicketCategoryUpsert } from '../models/event.models';
 
 @Injectable({ providedIn: 'root' })
 export class EventService {
@@ -33,5 +33,25 @@ export class EventService {
 
   saveLandingPage(id: number, config: LandingPageConfig): Observable<EventItem> {
     return this.http.put<EventItem>(`${this.apiUrl}/${id}/landing-page`, config);
+  }
+
+  saveFormFields(id: number, fields: FormFieldConfig[]): Observable<EventItem> {
+    return this.http.put<EventItem>(`${this.apiUrl}/${id}/form-fields`, fields);
+  }
+
+  getTickets(id: number): Observable<TicketCategory[]> {
+    return this.http.get<TicketCategory[]>(`${this.apiUrl}/${id}/tickets`);
+  }
+
+  createTicket(id: number, ticket: TicketCategoryUpsert): Observable<TicketCategory> {
+    return this.http.post<TicketCategory>(`${this.apiUrl}/${id}/tickets`, ticket);
+  }
+
+  updateTicket(id: number, ticketId: number, ticket: TicketCategoryUpsert): Observable<TicketCategory> {
+    return this.http.put<TicketCategory>(`${this.apiUrl}/${id}/tickets/${ticketId}`, ticket);
+  }
+
+  deleteTicket(id: number, ticketId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}/tickets/${ticketId}`);
   }
 }

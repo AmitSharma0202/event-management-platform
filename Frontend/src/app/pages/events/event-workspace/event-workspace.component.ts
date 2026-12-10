@@ -7,6 +7,8 @@ import { EventService } from '../../../core/services/event.service';
 import { extractApiErrorMessage } from '../../../core/utils/http-error.util';
 import { EventFormComponent } from '../event-form.component';
 import { LandingPageBuilderComponent } from '../landing-page-builder/landing-page-builder.component';
+import { RegistrationFormComponent } from './registration-form.component';
+import { EventTicketsComponent } from './tickets.component';
 
 export type WorkspaceTab =
   | 'basic'
@@ -18,7 +20,7 @@ export type WorkspaceTab =
 @Component({
   selector: 'app-event-workspace',
   standalone: true,
-  imports: [RouterLink, DatePipe, EventFormComponent, LandingPageBuilderComponent],
+  imports: [RouterLink, DatePipe, EventFormComponent, LandingPageBuilderComponent, RegistrationFormComponent, EventTicketsComponent],
   templateUrl: './event-workspace.component.html',
   styleUrl: './event-workspace.component.css',
 })
