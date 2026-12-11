@@ -5,6 +5,7 @@ import { EventFormComponent } from './pages/events/event-form.component';
 import { EventWorkspaceComponent } from './pages/events/event-workspace/event-workspace.component';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
+import { PublicEventComponent } from './pages/public-event/public-event.component';
 
 export const routes: Routes = [
   {
@@ -36,6 +37,10 @@ export const routes: Routes = [
     path: 'events/:id/edit',
     component: EventWorkspaceComponent,
     canActivate: [authGuard],
+  },
+  {
+    path: 'event/:slug',
+    component: PublicEventComponent,
   },
   {
     path: '**',

@@ -137,6 +137,63 @@ export interface TicketCategoryUpsert {
   regEndDate: string;
 }
 
+export interface PublicTicketCategory {
+  id: number;
+  name: string;
+  totalQuantity: number;
+  registeredCount: number;
+  remainingSeats: number;
+  regStartDate: string;
+  regEndDate: string;
+  isAvailable: boolean;
+}
+
+export interface PublicEventOrganization {
+  name: string;
+  logoUrl?: string | null;
+}
+
+export interface PublicEvent {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  category: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  mode: EventMode;
+  venue: string;
+  organizerName: string;
+  contactEmail: string;
+  contactPhone: string;
+  bannerUrl?: string | null;
+  logoUrl?: string | null;
+  maxCapacity: number;
+  totalRegistrations: number;
+  remainingSeats?: number | null;
+  landingPageJson?: string | null;
+  formFieldsJson?: string | null;
+  organization: PublicEventOrganization;
+  ticketCategories: PublicTicketCategory[];
+}
+
+export interface PublicRegistrationRequest {
+  ticketCategoryId: number;
+  attendeeName: string;
+  attendeeEmail: string;
+  attendeePhone: string;
+  responses: Record<string, unknown>;
+}
+
+export interface PublicRegistrationResponse {
+  registrationCode: string;
+  eventTitle: string;
+  ticketCategoryName: string;
+  attendeeName: string;
+  attendeeEmail: string;
+}
+
 export function createSectionByType(
   type: LandingPageSectionType,
   ev?: Pick<EventItem, 'description' | 'venue' | 'contactEmail' | 'contactPhone'>

@@ -1,0 +1,207 @@
+<div class="public-page" [style.background-color]="landingConfig.backgroundColor" [style.font-family]="fontStack">
+  @if (isLoading()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Loading event...</p>
+    </div>
+  } @else if (notFound()) {
+    <div class="state-card">
+      <div class="state-icon">404</div>
+      <h1>Event Not Found or Not Published</h1>
+      <p>This event does not exist or is not available for public registration.</p>
+      <a href="/dashboard">Go to Dashboard</a>
+    </div>
+  } @else if (event(); as ev) {
+    @if (confirmation(); as confirmed) {
+      <div class="confirmation-wrap">
+        <div class="confirmation-card">
+          <div class="confirmation-check">✓</div>
+          <span class="confirmation-eyebrow">Registration Confirmed</span>
+          <h1>You're registered for {{ confirmed.eventTitle }}</h1>
+          <div class="confirmation-code">
+            <span>Registration Code</span>
+            <strong>{{ confirmed.registrationCode }}</strong>
+          </div>
+          <div class="confirmation-details">
+            <div><span>Attendee</span><strong>{{ confirmed.attendeeName }}</strong></div>
+            <div><span>Email</span><strong>{{ confirmed.attendeeEmail }}</strong></div>
+            <div><span>Ticket</span><strong>{{ confirmed.ticketCategoryName }}</strong></div>
+          </div>
+          <button type="button" (click)="registerAnother()">Register Another Participant</button>
+        </div>
+      </div>
+    } @else {
+      @if (landingConfig.template === 'modern') {
+        <section class="modern-hero">
+          @if (effectiveBannerUrl; as banner) {
+            <img class="hero-banner" [src]="banner" [alt]="landingConfig.heroTitle || ev.title" />
+          }
+          <div class="hero-overlay" [style.background]="'linear-gradient(135deg, ' + landingConfig.primaryColor + 'dd 0%, rgba(15,23,42,.92) 100%)'"></div>
+          <div class="hero-content">
+            <div class="hero-top">
+              <div class="organizer">
+                @if (effectiveLogoUrl; as logo) { <img [src]="logo" [alt]="ev.organization.name || ev.organizerName" /> }
+                <span>{{ ev.organization.name || ev.organizerName }}</span>
+              </div>
+              <div class="hero-tags"><span>{{ ev.category }}</span><span>{{ ev.mode }}</span></div>
+            </div>
+            <h1>{{ landingConfig.heroTitle || ev.title }}</h1>
+            @if (landingConfig.heroSubtitle) { <p class="hero-subtitle">{{ landingConfig.heroSubtitle }}</p> }
+            @if (landingConfig.highlights.length) {
+              <div class="highlights">
+                @for (highlight of landingConfig.highlights; track $index) { <span>{{ highlight }}</span> }
+              </div>
+            }
+            <div class="hero-meta">
+              <span>{{ ev.date | date: 'mediumDate' }}</span><b>•</b>
+              <span>{{ ev.startTime }} - {{ ev.endTime }}</span><b>•</b>
+              <span>{{ ev.venue }}</span>
+            </div>
+          </div>
+        </section>
+      } @else {
+        <header class="classic-header">
+          <div class="classic-header-inner">
+            <div class="organizer classic-organizer">
+              @if (effectiveLogoUrl; as logo) { <img [src]="logo" [alt]="ev.organization.name" /> }
+              <div><span>Presented by</span><strong>{{ ev.organization.name || ev.organizerName }}</strong></div>
+            </div>
+            <a href="#registration" [style.background-color]="landingConfig.primaryColor">Register Now</a>
+          </div>
+        </header>
+        <section class="classic-hero">
+          @if (effectiveBannerUrl; as banner) { <img class="classic-banner" [src]="banner" [alt]="landingConfig.heroTitle || ev.title" /> }
+          <div class="classic-title-card">
+            <div class="hero-tags dark"><span [style.background-color]="landingConfig.primaryColor">{{ ev.category }}</span><span>{{ ev.mode }}</span></div>
+            <h1>{{ landingConfig.heroTitle || ev.title }}</h1>
+            @if (landingConfig.heroSubtitle) { <p>{{ landingConfig.heroSubtitle }}</p> }
+            @if (landingConfig.highlights.length) {
+              <div class="highlights classic-highlights">
+                @for (highlight of landingConfig.highlights; track $index) { <span [style.border-color]="landingConfig.primaryColor + '55'" [style.color]="landingConfig.primaryColor">{{ highlight }}</span> }
+              </div>
+            }
+            <div class="classic-meta"><span><b>Date:</b> {{ ev.date | date: 'fullDate' }}</span><span><b>Time:</b> {{ ev.startTime }} - {{ ev.endTime }}</span><span><b>Location:</b> {{ ev.venue }}</span></div>
+          </div>
+        </section>
+      }
+
+      <main class="event-content">
+        @for (section of visibleSections; track section.id) {
+          <section class="landing-section" [class.classic-section]="landingConfig.template === 'classic'" [style.border-top-color]="landingConfig.template === 'classic' ? landingConfig.primaryColor : null">
+            <div class="section-heading"><span [style.background-color]="landingConfig.primaryColor"></span><h2>{{ section.title }}</h2></div>
+
+            @switch (section.type) {
+              @case ('About') { <p class="section-content">{{ section.content }}</p> }
+              @case ('Schedule') {
+                <div class="schedule-list">
+                  @for (item of section.items; track $index) {
+                    <div class="schedule-item"><span [style.background-color]="landingConfig.primaryColor">{{ item.time || 'TBD' }}</span><div><h3>{{ item.topic || 'Session' }}</h3><p>{{ item.description }}</p></div></div>
+                  }
+                </div>
+              }
+              @case ('Speakers') {
+                <div class="card-grid">
+                  @for (item of section.items; track $index) {
+                    <article class="person-card">
+                      @if (resolveUrl(item.photoUrl); as photo) { <img [src]="photo" [alt]="item.name || 'Speaker'" /> }
+                      @else { <div class="initial-avatar" [style.background-color]="landingConfig.primaryColor">{{ getInitials(item.name) }}</div> }
+                      <h3>{{ item.name || 'Speaker Name' }}</h3><span [style.color]="landingConfig.primaryColor">{{ item.role || 'Guest Speaker' }}</span><p>{{ item.description }}</p>
+                    </article>
+                  }
+                </div>
+              }
+              @case ('Sponsors') {
+                <div class="sponsor-grid">
+                  @for (item of section.items; track $index) {
+                    <article class="sponsor-card">
+                      @if (resolveUrl(item.logoUrl); as logo) { <img [src]="logo" [alt]="item.name || 'Sponsor'" /> }
+                      @else { <div [style.color]="landingConfig.primaryColor">{{ getInitials(item.name) }}</div> }
+                      <h3>{{ item.name || 'Sponsor' }}</h3><span>{{ item.tier }}</span>
+                    </article>
+                  }
+                </div>
+              }
+              @case ('Venue') {
+                <div class="venue-grid"><div><span>Location</span><strong>{{ section.address || ev.venue }}</strong></div><p>{{ section.mapNote }}</p></div>
+              }
+              @case ('FAQs') {
+                <div class="faq-list">
+                  @for (item of section.items; track $index) { <details><summary>{{ item.question }}</summary><p>{{ item.answer }}</p></details> }
+                </div>
+              }
+              @case ('Contact') {
+                <div class="contact-grid"><span>Email: <strong>{{ section.email || ev.contactEmail }}</strong></span><span>Phone: <strong>{{ section.phone || ev.contactPhone }}</strong></span><p>{{ section.content }}</p></div>
+              }
+            }
+          </section>
+        }
+
+        <section class="ticket-registration" id="registration">
+          <div class="ticket-panel">
+            <div class="section-heading"><span [style.background-color]="landingConfig.primaryColor"></span><h2>Choose Your Ticket</h2></div>
+            <div class="remaining-total"><span>Total remaining capacity</span><strong>{{ totalRemainingCapacity }}</strong></div>
+
+            <div class="ticket-list">
+              @for (ticket of ev.ticketCategories; track ticket.id) {
+                <button type="button" class="ticket-option" [class.selected]="form.controls['ticketCategoryId'].value === ticket.id" [disabled]="!isTicketSelectable(ticket)" (click)="selectTicket(ticket)">
+                  <div><strong>{{ ticket.name }}</strong><span>Free</span></div>
+                  <div class="ticket-seat-count">
+                    @if (ticketStatus(ticket) === 'sold-out') { <b class="badge sold">Sold Out</b> }
+                    @else if (ticketStatus(ticket) === 'closed') { <b class="badge closed">Registration Closed</b> }
+                    @else { <span>{{ ticket.remainingSeats }} remaining</span> }
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="registration-panel" [class.disabled-panel]="registrationDisabled">
+            <div class="section-heading"><span [style.background-color]="landingConfig.primaryColor"></span><h2>Participant Details</h2></div>
+            @if (registrationDisabled) {
+              <div class="closed-message"><strong>Registration Unavailable</strong><p>All tickets are sold out or the registration window has closed.</p></div>
+            }
+
+            <form [formGroup]="form" (ngSubmit)="submitRegistration()">
+              @if (errorMessage()) { <div class="form-error">{{ errorMessage() }}</div> }
+              <fieldset [disabled]="registrationDisabled">
+                <input class="hidden-ticket-control" type="hidden" formControlName="ticketCategoryId" />
+                <div class="attendee-grid">
+                  <label><span>Full Name *</span><input formControlName="attendeeName" placeholder="Enter your full name" /></label>
+                  <label><span>Email Address *</span><input type="email" formControlName="attendeeEmail" placeholder="name@example.com" /></label>
+                  <label><span>Phone Number *</span><input type="tel" formControlName="attendeePhone" placeholder="+1 555 123 4567" /></label>
+                </div>
+
+                <div [formGroup]="formResponses" class="dynamic-fields">
+                  @for (field of fields; track field.id) {
+                    <div class="dynamic-field">
+                      <label class="dynamic-label"><span>{{ field.label }}@if (field.required) { <b>*</b> }</span></label>
+                      @switch (field.type) {
+                        @case ('textarea') { <textarea [formControlName]="field.id" [placeholder]="field.placeholder || ''"></textarea> }
+                        @case ('dropdown') {
+                          <select [formControlName]="field.id"><option value="">{{ field.placeholder || 'Select an option' }}</option>@for (option of field.options; track option) { <option [value]="option">{{ option }}</option> }</select>
+                        }
+                        @case ('radio') {
+                          <div class="radio-options">@for (option of field.options; track option) { <label><input type="radio" [formControlName]="field.id" [value]="option" /> {{ option }}</label> }</div>
+                        }
+                        @case ('checkbox') {
+                          <div class="radio-options">@for (option of field.options; track option) { <label><input type="checkbox" [checked]="checkboxSelected(field.id, option)" (change)="toggleCheckbox(field.id, option, $event)" /> {{ option }}</label> }</div>
+                        }
+                        @default { <input [type]="field.type === 'phone' ? 'tel' : field.type" [formControlName]="field.id" [placeholder]="field.placeholder || ''" /> }
+                      }
+                      @if (formResponses.controls[field.id].touched && formResponses.controls[field.id].invalid) {
+                        <small class="field-error">Please provide a valid answer for {{ field.label }}.</small>
+                      }
+                    </div>
+                  }
+                </div>
+                <button type="submit" class="submit-button" [disabled]="isSubmitting()" [style.background-color]="landingConfig.primaryColor">
+                  {{ isSubmitting() ? 'Submitting...' : 'Complete Registration' }}
+                </button>
+              </fieldset>
+            </form>
+          </div>
+        </section>
+      </main>
+    }
+  }
+</div>
