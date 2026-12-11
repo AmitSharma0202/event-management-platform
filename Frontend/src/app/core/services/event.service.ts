@@ -1,8 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { EventItem, LandingPageConfig, FormFieldConfig, TicketCategory, TicketCategoryUpsert } from '../models/event.models';
+import { EventItem, LandingPageConfig, FormFieldConfig, TicketCategory, TicketCategoryUpsert, EventRegistrationsResponse } from '../models/event.models';
 
 @Injectable({ providedIn: 'root' })
 export class EventService {
@@ -53,5 +53,42 @@ export class EventService {
 
   deleteTicket(id: number, ticketId: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}/tickets/${ticketId}`);
+  }
+
+  updateStatus(id: number, status: string): Observable<{ status: string }> {
+    return this.http.patch<{ status: string }>(`${this.apiUrl}/${id}/status`, { status });
+  }
+
+  deleteEvent(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  }
+
+  getRegistrations(
+    id: number,
+    search?: string,
+    ticketCategoryId?: number | null,
+    date?: string
+  ): Observable<EventRegistrationsResponse> {
+    let params = new HttpParams();
+    if (search?.trim()) params = params.set('search', search.trim());
+    if (ticketCategoryId) params = params.set('ticketCategoryId', String(ticketCategoryId));
+    if (date) params = params.set('date', date);
+    return this.http.get<EventRegistrationsResponse>(`${this.apiUrl}/${id}/registrations`, { params });
+  }
+
+  exportRegistrations(
+    id: number,
+    search?: string,
+    ticketCategoryId?: number | null,
+    date?: string
+  ): Observable<Blob> {
+    let params = new HttpParams();
+    if (search?.trim()) params = params.set('search', search.trim());
+    if (ticketCategoryId) params = params.set('ticketCategoryId', String(ticketCategoryId));
+    if (date) params = params.set('date', date);
+    return this.http.get(`${this.apiUrl}/${id}/registrations/export`, {
+      params,
+      responseType: 'blob',
+    });
   }
 }

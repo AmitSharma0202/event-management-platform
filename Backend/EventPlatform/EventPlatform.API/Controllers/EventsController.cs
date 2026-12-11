@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using EventPlatform.API.Data;
@@ -620,6 +621,198 @@ public partial class EventsController : BaseOrgController
         return Ok(MapToDto(ev, registrationCount));
     }
 
+    [HttpPatch("{id:int}/status")]
+    public async Task<ActionResult> UpdateStatus(int id, [FromBody] UpdateEventStatusDto request)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Status))
+        {
+            return BadRequest(new { message = "Status is required." });
+        }
+
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to change this event's status.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        var status = request.Status.Trim();
+        var normalizedStatus = new[] { "Draft", "Published", "Closed", "Cancelled" }
+            .FirstOrDefault(s => string.Equals(s, status, StringComparison.OrdinalIgnoreCase));
+
+        if (normalizedStatus is null)
+        {
+            return BadRequest(new { message = "Status must be 'Draft', 'Published', 'Closed', or 'Cancelled'." });
+        }
+
+        ev.Status = normalizedStatus;
+        await _dbContext.SaveChangesAsync();
+
+        return Ok(new { status = ev.Status });
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<ActionResult> DeleteEvent(int id)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to delete this event.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        try
+        {
+            var registrations = await _dbContext.Registrations
+                .Where(r => r.EventId == id)
+                .ToListAsync();
+            _dbContext.Registrations.RemoveRange(registrations);
+
+            var tickets = await _dbContext.TicketCategories
+                .Where(tc => tc.EventId == id)
+                .ToListAsync();
+            _dbContext.TicketCategories.RemoveRange(tickets);
+
+            _dbContext.Events.Remove(ev);
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            _fileUploadService.DeleteByRelativeUrl(ev.BannerUrl);
+            _fileUploadService.DeleteByRelativeUrl(ev.LogoUrl);
+            return NoContent();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            throw;
+        }
+    }
+
+    [HttpGet("{id:int}/registrations")]
+    public async Task<ActionResult<EventRegistrationsResponseDto>> GetRegistrations(
+        int id,
+        [FromQuery] string? search = null,
+        [FromQuery] int? ticketCategoryId = null,
+        [FromQuery] DateTime? date = null)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to view registrations for this event.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        var ticketBreakdown = await _dbContext.TicketCategories
+            .AsNoTracking()
+            .Where(tc => tc.EventId == id)
+            .OrderBy(tc => tc.Id)
+            .Select(tc => new EventTicketBreakdownDto
+            {
+                Id = tc.Id,
+                Name = tc.Name,
+                TotalQuantity = tc.TotalQuantity,
+                RegisteredCount = tc.RegisteredCount,
+                RemainingSeats = Math.Max(0, tc.TotalQuantity - tc.RegisteredCount)
+            })
+            .ToListAsync();
+
+        var registrations = await BuildFilteredRegistrationsQuery(id, search, ticketCategoryId, date)
+            .Include(r => r.TicketCategory)
+            .OrderByDescending(r => r.Id)
+            .Select(r => new EventRegistrationDto
+            {
+                Id = r.Id,
+                RegistrationCode = r.RegistrationCode,
+                TicketCategoryId = r.TicketCategoryId,
+                TicketCategoryName = r.TicketCategory != null ? r.TicketCategory.Name : string.Empty,
+                AttendeeName = r.AttendeeName,
+                AttendeeEmail = r.AttendeeEmail,
+                AttendeePhone = r.AttendeePhone,
+                ResponsesJson = r.ResponsesJson,
+                CreatedAt = r.CreatedAt
+            })
+            .ToListAsync();
+
+        var totalRegistrations = await _dbContext.Registrations.CountAsync(r => r.EventId == id);
+        var remainingSeats = ev.MaxCapacity > 0
+            ? Math.Max(0, ev.MaxCapacity - totalRegistrations)
+            : 0;
+
+        return Ok(new EventRegistrationsResponseDto
+        {
+            TotalRegistrations = totalRegistrations,
+            MaxCapacity = ev.MaxCapacity,
+            RemainingSeats = remainingSeats,
+            TicketBreakdown = ticketBreakdown,
+            Registrations = registrations
+        });
+    }
+
+    [HttpGet("{id:int}/registrations/export")]
+    public async Task<ActionResult> ExportRegistrations(
+        int id,
+        [FromQuery] string? search = null,
+        [FromQuery] int? ticketCategoryId = null,
+        [FromQuery] DateTime? date = null)
+    {
+        var (ev, errorResult) = await FindOwnedEventAsync(id, "You do not have permission to export registrations for this event.");
+        if (errorResult is not null || ev is null)
+        {
+            return errorResult ?? NotFound();
+        }
+
+        var registrations = await BuildFilteredRegistrationsQuery(id, search, ticketCategoryId, date)
+            .Include(r => r.TicketCategory)
+            .OrderByDescending(r => r.Id)
+            .ToListAsync();
+
+        var dynamicKeys = new SortedSet<string>(StringComparer.Ordinal);
+        var parsedResponses = new Dictionary<int, Dictionary<string, JsonElement>>();
+
+        foreach (var registration in registrations)
+        {
+            var responses = ParseResponses(registration.ResponsesJson);
+            parsedResponses[registration.Id] = responses;
+            foreach (var key in responses.Keys)
+            {
+                if (!string.IsNullOrWhiteSpace(key)) dynamicKeys.Add(key);
+            }
+        }
+
+        var columns = new List<string>
+        {
+            "RegistrationCode", "TicketCategory", "AttendeeName", "AttendeeEmail", "AttendeePhone", "RegisteredAt"
+        };
+        columns.AddRange(dynamicKeys);
+
+        var csv = new StringBuilder();
+        AppendCsvRow(csv, columns);
+
+        foreach (var registration in registrations)
+        {
+            var row = new List<string>
+            {
+                registration.RegistrationCode,
+                registration.TicketCategory?.Name ?? string.Empty,
+                registration.AttendeeName,
+                registration.AttendeeEmail,
+                registration.AttendeePhone,
+                NormalizeUtc(registration.CreatedAt).ToString("O")
+            };
+
+            foreach (var key in dynamicKeys)
+            {
+                parsedResponses.TryGetValue(registration.Id, out var responses);
+                row.Add(responses is not null && responses.TryGetValue(key, out var value)
+                    ? JsonElementToCsvValue(value)
+                    : string.Empty);
+            }
+
+            AppendCsvRow(csv, row);
+        }
+
+        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetBytes(csv.ToString());
+        return File(bytes, "text/csv", $"{ev.Slug}-participants.csv");
+    }
+
     private async Task<(Event? Event, ActionResult? ErrorResult)> FindOwnedEventAsync(int id, string forbiddenMessage)
     {
         var ev = await _dbContext.Events.FirstOrDefaultAsync(e => e.Id == id);
@@ -721,6 +914,100 @@ public partial class EventsController : BaseOrgController
         };
     }
 
+    private IQueryable<Registration> BuildFilteredRegistrationsQuery(
+        int eventId,
+        string? search,
+        int? ticketCategoryId,
+        DateTime? date)
+    {
+        var query = _dbContext.Registrations
+            .AsNoTracking()
+            .Where(r => r.EventId == eventId);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(r =>
+                r.AttendeeName.ToLower().Contains(term) ||
+                r.AttendeeEmail.ToLower().Contains(term) ||
+                r.AttendeePhone.ToLower().Contains(term));
+        }
+
+        if (ticketCategoryId.HasValue)
+        {
+            query = query.Where(r => r.TicketCategoryId == ticketCategoryId.Value);
+        }
+
+        if (date.HasValue)
+        {
+            var selectedDate = NormalizeUtc(date.Value).Date;
+            var nextDate = selectedDate.AddDays(1);
+            query = query.Where(r => r.CreatedAt >= selectedDate && r.CreatedAt < nextDate);
+        }
+
+        return query;
+    }
+
+    private static Dictionary<string, JsonElement> ParseResponses(string? responsesJson)
+    {
+        if (string.IsNullOrWhiteSpace(responsesJson))
+        {
+            return new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(responsesJson)
+                ?? new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        }
+        catch
+        {
+            return new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        }
+    }
+
+    private static string JsonElementToCsvValue(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString() ?? string.Empty,
+            JsonValueKind.Null => string.Empty,
+            JsonValueKind.Array => string.Join("; ", value.EnumerateArray().Select(JsonElementToCsvValue)),
+            JsonValueKind.Object => value.GetRawText(),
+            _ => value.ToString()
+        };
+    }
+
+    private static void AppendCsvRow(StringBuilder csv, IEnumerable<string> values)
+    {
+        var first = true;
+        foreach (var value in values)
+        {
+            if (!first) csv.Append(',');
+            first = false;
+
+            var text = value ?? string.Empty;
+            if (text.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0)
+            {
+                csv.Append('"').Append(text.Replace("\"", "\"\"", StringComparison.Ordinal)).Append('"');
+            }
+            else
+            {
+                csv.Append(text);
+            }
+        }
+        csv.AppendLine();
+    }
+
+    private static DateTime NormalizeUtc(DateTime value)
+    {
+        return value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
+    }
     [GeneratedRegex("[^a-z0-9]+")]
     private static partial Regex NonAlphanumericRegex();
 

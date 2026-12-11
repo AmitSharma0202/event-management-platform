@@ -130,7 +130,7 @@ namespace EventPlatform.API.Migrations
                         {
                             t.HasCheckConstraint("CK_Events_Mode", "[Mode] IN ('Online', 'Offline')");
 
-                            t.HasCheckConstraint("CK_Events_Status", "[Status] IN ('Draft', 'Published', 'Closed')");
+                            t.HasCheckConstraint("CK_Events_Status", "[Status] IN ('Draft', 'Published', 'Closed', 'Cancelled')");
                         });
                 });
 

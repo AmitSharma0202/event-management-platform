@@ -1,0 +1,167 @@
+<div class="management-page">
+  @if (successMessage()) { <div class="message success">{{ successMessage() }}</div> }
+  @if (errorMessage()) { <div class="message error">{{ errorMessage() }}</div> }
+
+  <section class="link-card">
+    <div class="link-heading">
+      <div>
+        <span class="eyebrow">Public Event Page</span>
+        <h2>Share &amp; Publishing</h2>
+      </div>
+      <span class="status-badge status-{{ event.status.toLowerCase() }}">{{ event.status }}</span>
+    </div>
+
+    <div class="public-link-row">
+      <div class="public-link">{{ publicUrl }}</div>
+      <button type="button" class="secondary-button" (click)="copyLink()">{{ copied() ? 'Copied!' : 'Copy Link' }}</button>
+      <a class="open-button" [href]="publicUrl" target="_blank" rel="noopener">Open Public Page</a>
+    </div>
+
+    <div class="status-actions">
+      <button type="button" [disabled]="isStatusSaving() || event.status === 'Published'" (click)="updateStatus('Published')">Publish</button>
+      <button type="button" [disabled]="isStatusSaving() || event.status === 'Draft'" (click)="updateStatus('Draft')">Unpublish (Draft)</button>
+      <button type="button" [disabled]="isStatusSaving() || event.status === 'Closed'" (click)="updateStatus('Closed')">Close Registrations</button>
+      <button type="button" class="delete-button" [disabled]="isStatusSaving()" (click)="deleteEvent()">Delete Event</button>
+    </div>
+  </section>
+
+  @if (response(); as data) {
+    <section class="stats-grid">
+      <article class="kpi-card">
+        <span>Total Registrations</span>
+        <strong>{{ data.totalRegistrations }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span>Remaining Seats</span>
+        <strong>{{ data.remainingSeats }}</strong>
+        @if (data.maxCapacity > 0) { <small>of {{ data.maxCapacity }} max capacity</small> }
+      </article>
+      <article class="breakdown-card">
+        <span class="breakdown-title">Ticket Category Breakdown</span>
+        @if (data.ticketBreakdown.length === 0) {
+          <p>No ticket categories configured.</p>
+        } @else {
+          <div class="breakdown-list">
+            @for (ticket of data.ticketBreakdown; track ticket.id) {
+              <div class="breakdown-row">
+                <div class="breakdown-label">
+                  <strong>{{ ticket.name }}</strong>
+                  <span>{{ ticket.registeredCount }} / {{ ticket.totalQuantity }}</span>
+                </div>
+                <div class="breakdown-progress">
+                  <div [style.width.%]="ticket.totalQuantity ? (ticket.registeredCount / ticket.totalQuantity * 100) : 0"></div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </article>
+    </section>
+  }
+
+  <section class="participants-card">
+    <div class="participants-heading">
+      <div>
+        <span class="eyebrow">Attendees</span>
+        <h2>Participant Management</h2>
+      </div>
+      <button type="button" class="export-button" [disabled]="isExporting()" (click)="exportCsv()">
+        {{ isExporting() ? 'Preparing...' : 'Export CSV' }}
+      </button>
+    </div>
+
+    <div class="filters">
+      <label class="search-filter">
+        <span>Search</span>
+        <input [(ngModel)]="search" (ngModelChange)="loadRegistrations()" placeholder="Name, email, or phone" />
+      </label>
+      <label>
+        <span>Ticket Category</span>
+        <select [(ngModel)]="ticketCategoryId" (ngModelChange)="loadRegistrations()">
+          <option [ngValue]="null">All ticket categories</option>
+          @if (response(); as data) {
+            @for (ticket of data.ticketBreakdown; track ticket.id) {
+              <option [ngValue]="ticket.id">{{ ticket.name }}</option>
+            }
+          }
+        </select>
+      </label>
+      <label>
+        <span>Registration Date</span>
+        <input type="date" [(ngModel)]="registrationDate" (ngModelChange)="loadRegistrations()" />
+      </label>
+    </div>
+
+    @if (isLoading()) {
+      <div class="loading">Loading participants...</div>
+    } @else if (response(); as data) {
+      @if (data.registrations.length === 0) {
+        <div class="empty-state">No participants match the selected filters.</div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Registration Code</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Ticket Category</th>
+                <th>Registered Date</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (registration of data.registrations; track registration.id) {
+                <tr>
+                  <td><span class="code">{{ registration.registrationCode }}</span></td>
+                  <td>{{ registration.attendeeName }}</td>
+                  <td>{{ registration.attendeeEmail }}</td>
+                  <td>{{ registration.attendeePhone }}</td>
+                  <td><span class="ticket-pill">{{ registration.ticketCategoryName }}</span></td>
+                  <td>{{ registration.createdAt | date:'medium' }}</td>
+                  <td><button type="button" class="details-button" (click)="openDetails(registration)">View Details</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+
+  @if (selectedRegistration(); as registration) {
+    <div class="modal-backdrop" role="presentation" (click)="closeDetails()">
+      <section class="details-modal" role="dialog" aria-modal="true" aria-label="Participant details" (click)="$event.stopPropagation()">
+        <div class="modal-heading">
+          <div>
+            <span class="eyebrow">Participant Details</span>
+            <h2>{{ registration.attendeeName }}</h2>
+          </div>
+          <button type="button" class="modal-close" (click)="closeDetails()" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="participant-summary">
+          <div><span>Registration Code</span><strong>{{ registration.registrationCode }}</strong></div>
+          <div><span>Email</span><strong>{{ registration.attendeeEmail }}</strong></div>
+          <div><span>Phone</span><strong>{{ registration.attendeePhone }}</strong></div>
+          <div><span>Ticket</span><strong>{{ registration.ticketCategoryName }}</strong></div>
+        </div>
+
+        <h3>Dynamic Form Answers</h3>
+        @if (dynamicAnswers(registration).length === 0) {
+          <p class="no-answers">No additional answers were submitted.</p>
+        } @else {
+          <div class="answer-list">
+            @for (answer of dynamicAnswers(registration); track answer.key) {
+              <div class="answer-row">
+                <span>{{ answer.key }}</span>
+                <strong>{{ answer.value || '—' }}</strong>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>

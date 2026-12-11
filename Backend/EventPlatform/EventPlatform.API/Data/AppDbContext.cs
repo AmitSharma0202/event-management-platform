@@ -51,7 +51,7 @@ public class AppDbContext : DbContext
             entity.ToTable(t =>
             {
                 t.HasCheckConstraint("CK_Events_Mode", "[Mode] IN ('Online', 'Offline')");
-                t.HasCheckConstraint("CK_Events_Status", "[Status] IN ('Draft', 'Published', 'Closed')");
+                t.HasCheckConstraint("CK_Events_Status", "[Status] IN ('Draft', 'Published', 'Closed', 'Cancelled')");
             });
 
             entity.HasOne(e => e.Organization)

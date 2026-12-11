@@ -9,6 +9,7 @@ import { EventFormComponent } from '../event-form.component';
 import { LandingPageBuilderComponent } from '../landing-page-builder/landing-page-builder.component';
 import { RegistrationFormComponent } from './registration-form.component';
 import { EventTicketsComponent } from './tickets.component';
+import { RegistrationsSettingsComponent } from './registrations-settings.component';
 
 export type WorkspaceTab =
   | 'basic'
@@ -20,7 +21,7 @@ export type WorkspaceTab =
 @Component({
   selector: 'app-event-workspace',
   standalone: true,
-  imports: [RouterLink, DatePipe, EventFormComponent, LandingPageBuilderComponent, RegistrationFormComponent, EventTicketsComponent],
+  imports: [RouterLink, DatePipe, EventFormComponent, LandingPageBuilderComponent, RegistrationFormComponent, EventTicketsComponent, RegistrationsSettingsComponent],
   templateUrl: './event-workspace.component.html',
   styleUrl: './event-workspace.component.css',
 })

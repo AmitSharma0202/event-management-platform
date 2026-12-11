@@ -1,5 +1,5 @@
 export type EventMode = 'Online' | 'Offline';
-export type EventStatus = 'Draft' | 'Published' | 'Closed';
+export type EventStatus = 'Draft' | 'Published' | 'Closed' | 'Cancelled';
 
 export type LandingPageTemplate = 'modern' | 'classic';
 export type LandingPageFont = 'Inter' | 'Poppins' | 'Merriweather' | 'Roboto';
@@ -192,6 +192,34 @@ export interface PublicRegistrationResponse {
   ticketCategoryName: string;
   attendeeName: string;
   attendeeEmail: string;
+}
+
+export interface EventRegistration {
+  id: number;
+  registrationCode: string;
+  ticketCategoryId: number;
+  ticketCategoryName: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  attendeePhone: string;
+  responsesJson: string;
+  createdAt: string;
+}
+
+export interface EventTicketBreakdown {
+  id: number;
+  name: string;
+  totalQuantity: number;
+  registeredCount: number;
+  remainingSeats: number;
+}
+
+export interface EventRegistrationsResponse {
+  totalRegistrations: number;
+  maxCapacity: number;
+  remainingSeats: number;
+  ticketBreakdown: EventTicketBreakdown[];
+  registrations: EventRegistration[];
 }
 
 export function createSectionByType(
